@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>Owner portal | On The Go Services LLC</title>
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/portal.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="lock" class="lock" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+  <form id="lock-form" class="lock-card" hidden>
+    <p class="lock-kicker">On The Go Services LLC</p>
+    <h1 id="lock-title" class="lock-title">Owner portal</h1>
+    <p class="lock-sub">This portal is private. Sign in with your own username and password.</p>
+    <label class="lock-label" for="lock-user">Username</label>
+    <input id="lock-user" class="lock-input" type="text" autocomplete="username" placeholder="Your username">
+    <label class="lock-label" for="lock-code">Password</label>
+    <input id="lock-code" class="lock-input" type="password" autocomplete="current-password" placeholder="Your password">
+    <button id="lock-btn" class="lock-btn" type="submit">Open the portal</button>
+    <p id="lock-note" class="lock-note" aria-live="polite"></p>
+    <p class="lock-sub">Forgot your password? Ask Brian and he will reset it.</p>
+    <p class="lock-sub"><button id="lock-request-toggle" class="lock-toggle" type="button">New here? Request an account</button></p>
+    <p class="lock-sub">Staging preview: sign in as carlos, thomas or pascual. The staging password is in the build notes.</p>
+  </form>
+  <form id="lock-requestform" class="lock-card" hidden>
+    <p class="lock-kicker">On The Go Services LLC</p>
+    <h1 class="lock-title">Request an account</h1>
+    <p class="lock-sub">Pick a username and password. The shop owner approves new accounts, so you will be able to sign in once yours is approved.</p>
+    <label class="lock-label" for="lock-req-user">Choose a username</label>
+    <input id="lock-req-user" class="lock-input" type="text" autocomplete="username" placeholder="For example: mia">
+    <label class="lock-label" for="lock-req-pass">Choose a password</label>
+    <input id="lock-req-pass" class="lock-input" type="password" autocomplete="new-password" placeholder="At least 10 characters">
+    <label class="lock-label" for="lock-req-pass2">Type it again</label>
+    <input id="lock-req-pass2" class="lock-input" type="password" autocomplete="new-password" placeholder="Same password again">
+    <button id="lock-req-btn" class="lock-btn" type="submit">Send the request</button>
+    <p id="lock-req-note" class="lock-note" aria-live="polite"></p>
+    <p class="lock-sub"><button id="lock-request-back" class="lock-toggle" type="button">Back to sign in</button></p>
+  </form>
+  <form id="lock-setupform" class="lock-card" hidden>
+    <p class="lock-kicker">On The Go Services LLC</p>
+    <h1 class="lock-title">Create the owner account</h1>
+    <p class="lock-sub">First sign-in. The shop passcode Brian gave you proves this is the shop. Then pick the username and password you will use from now on.</p>
+    <label class="lock-label" for="lock-setup-code">Shop passcode</label>
+    <input id="lock-setup-code" class="lock-input" type="password" autocomplete="off" placeholder="The passcode from Brian">
+    <label class="lock-label" for="lock-setup-user">Choose a username</label>
+    <input id="lock-setup-user" class="lock-input" type="text" autocomplete="username" placeholder="For example: carlos">
+    <label class="lock-label" for="lock-setup-pass">Choose a password</label>
+    <input id="lock-setup-pass" class="lock-input" type="password" autocomplete="new-password" placeholder="At least 10 characters">
+    <label class="lock-label" for="lock-setup-pass2">Type it again</label>
+    <input id="lock-setup-pass2" class="lock-input" type="password" autocomplete="new-password" placeholder="Same password again">
+    <button id="lock-setup-btn" class="lock-btn" type="submit">Create my account</button>
+    <p id="lock-setup-note" class="lock-note" aria-live="polite"></p>
+  </form>
+</div>
+<noscript><p style="padding:2rem;font:16px system-ui">The owner portal needs JavaScript. Turn it on in your browser and reload.</p></noscript>
+<script src="js/staging-auth.js"></script>
+<script src="js/lock.js"></script>
+<script src="js/util.js"></script>
+<script src="js/seed-data.js"></script>
+<script src="js/schedule.js"></script>
+<script src="js/store.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/timing.js"></script>
+<script src="js/shared.js"></script>
+<script src="js/gcal.js"></script>
+<script src="js/api.js"></script>
+<script src="js/views/today.js"></script>
+<script src="js/views/requests.js"></script>
+<script src="js/views/calendar.js"></script>
+<script src="js/views/clients.js"></script>
+<script src="js/views/analytics.js"></script>
+<script src="js/views/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
