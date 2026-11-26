@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OA = window.OA, h = OA.h, S = OA.store, ui = OA.ui, act = OA.act;
-  var TABS = [['messages', 'Messages'], ['people', 'People and roles'], ['connection', 'Website connection'], ['integrations', 'Schedules'], ['data', 'Data and backup']];
+  var TABS = [['messages', 'Messages'], ['people', 'People and roles'], ['connection', 'Website connection'], ['integrations', 'Google Calendar'], ['data', 'Data and backup']];
   var VARS = ['first', 'shop', 'artist', 'quote', 'date', 'time', 'address', 'reviewLink'];
   var ROLE = { owner: 'Owner', frontdesk: 'Service advisor', artist: 'Technician' };
 
@@ -14,9 +14,9 @@
     link.addEventListener('change', function () { set.reviewLink = link.value.trim(); S.commit(); note(saved, 'Saved'); });
     root.appendChild(h('section', { class: 'card narrow' }, h('h2', { text: 'Google review link' }), h('div', { class: 'form-grid' }, ui.field('Review link', link, 'Fills {reviewLink} in texts, like the review ask.', 'span2')), saved));
     var VAR_MEANINGS = [
-      ['first', 'the customer’s first name'], ['shop', 'the shop’s name'], ['artist', 'the team member for that request or appointment'],
-      ['quote', 'the price quoted for the work'], ['date', 'the appointment date'],
-      ['time', 'the appointment start time'], ['address', 'the address of the shop for that appointment'], ['reviewLink', 'your Google review link, set above']
+      ['first', 'the customer’s first name'], ['shop', 'the shop’s name'], ['artist', 'the team member assigned to that request or job'],
+      ['quote', 'the price quoted for the work'], ['date', 'the job date'],
+      ['time', 'the job start time'], ['address', 'the address of the shop for that job'], ['reviewLink', 'your Google review link, set above']
     ];
     var varList = h('div', { class: 'hint tip-text', hidden: true }, VAR_MEANINGS.map(function (vm) {
       return h('p', { class: 'var-row' }, h('code', { text: '{' + vm[0] + '}' }), h('span', { text: ': ' + vm[1] }));
@@ -39,7 +39,7 @@
   function people() {
     var root = h('section', { class: 'card' }, h('h2', { text: 'Who can sign in' }));
     root.appendChild(h('p', { class: 'note', text: 'Each person signs in with their own username and password. What a person can see and change follows their role.' }));
-    var roleTipText = h('div', { class: 'hint tip-text', hidden: true, text: 'Owner: everything, including settings. Service advisor: requests, calendar and customers. Technician: only their own schedule and their customers.' });
+    var roleTipText = h('div', { class: 'hint tip-text', hidden: true, text: 'Owner: everything, including settings. Service advisor: requests, calendar and customers. Technician: only the jobs assigned to them and their customers.' });
     var roleTipBtn = h('button', { type: 'button', class: 'tip-btn', 'aria-expanded': 'false', 'aria-label': 'What can each role do?', text: '?', on: { click: function () { roleTipText.hidden = !roleTipText.hidden; roleTipBtn.setAttribute('aria-expanded', String(!roleTipText.hidden)); } } });
     root.appendChild(h('div', { class: 'flab' }, h('span', { class: 'note', text: 'What can each role do?' }), roleTipBtn));
     root.appendChild(roleTipText);
@@ -90,34 +90,10 @@
     root.appendChild(card); return root;
   }
 
-  /* How each team member hears about their appointments. The manager's own route works today; the rest are saved choices that need the server. */
-  function delivery() {
-    var saved = h('div', { class: 'saved', 'aria-live': 'polite' }), card = h('section', { class: 'card narrow' }, h('h2', { text: 'How each team member gets their schedule' }),
-      h('p', { class: 'note', text: 'The calendar in this portal is the schedule. Everyone on the team can see it. This is only how a team member hears about their own appointments. New team members start with Manager tells them, so nobody needs a calendar account. Phone numbers and emails here stay in the portal and never go on the website.' }));
-    var chairs = OA.chairs();
-    if (!chairs.length) card.appendChild(ui.empty('No team members yet', 'Add a team member in People and roles and they show up here.'));
-    chairs.forEach(function (c) {
-      var n = OA.notify(c.slug);
-      var mode = ui.select(OA.NOTIFY_MODES, n.mode, { 'aria-label': c.name + ' schedule delivery' });
-      var phone = ui.input(n.phone, { 'aria-label': c.name + ' phone', placeholder: '10 digits', inputmode: 'tel' });
-      var email = ui.input(n.email, { 'aria-label': c.name + ' email', placeholder: 'name@example.com', type: 'email' });
-      var why = h('p', { class: 'hint' });
-      function paintWhy() { why.textContent = OA.NOTIFY_LIVE[mode.value] ? 'Works now: use Send schedule on the Calendar page.' : OA.NOTIFY_WHY; why.className = 'hint' + (OA.NOTIFY_LIVE[mode.value] ? '' : ' warn'); }
-      mode.addEventListener('change', function () { OA.setNotify(c.slug, { mode: mode.value }); paintWhy(); note(saved, 'Saved.'); });
-      phone.addEventListener('change', function () { var v = phone.value.trim(); if (v && !OA.phoneOk(v)) { note(saved, OA.PHONE_MSG + ' Not saved.', true); return; } OA.setNotify(c.slug, { phone: v }); note(saved, 'Saved.'); });
-      email.addEventListener('change', function () { var v = email.value.trim(); if (v && !OA.emailOk(v)) { note(saved, 'That does not look like an email address. Not saved.', true); return; } OA.setNotify(c.slug, { email: v }); note(saved, 'Saved.'); });
-      paintWhy();
-      card.appendChild(h('div', { class: 'deliv' }, h('h3', { text: c.name }), h('div', { class: 'form-grid' }, ui.field('How they hear', mode, null, 'span2'), ui.field('Phone for texts', phone), ui.field('Email', email), h('div', { class: 'span2' }, why))));
-    });
-    card.appendChild(h('div', { class: 'row' }, ui.btn('Send a schedule', function () { OA.sendScheduleDialog(); }, 'primary')));
-    card.appendChild(saved); return card;
-  }
-
   function integrations() {
     var st = OA.gcal.status(), root = h('div', {});
-    root.appendChild(delivery());
     var head = h('section', { class: 'card narrow' }, h('h2', { text: 'Google Calendar' }), h('div', { class: 'row' }, ui.chip(st.text, 'quiet')),
-      h('p', { text: 'The calendar connection comes with the launch setup. Once it is connected, appointments added here are placed on the shop\u2019s booking calendar, and changes or cancellations here update the same event.' }),
+      h('p', { text: 'The calendar connection comes with the launch setup. Once it is connected, jobs scheduled here are placed on the shop calendar, and changes or cancellations here update the same event.' }),
       h('p', { class: 'note', text: st.reason }));
     var btn = ui.btn('Check the connection', function () { OA.gcal.connect().catch(function (e) { ui.fail(e.message); }); }, 'primary', { 'aria-describedby': 'gc-why' });
     head.appendChild(h('div', { class: 'row' }, btn, h('span', { id: 'gc-why', class: 'note', text: 'The calendar connection runs on the shop server, which is part of the launch setup.' })));
@@ -128,7 +104,7 @@
   function data() {
     var root = h('div', {}), size = 0; try { size = JSON.stringify(S.state).length; } catch (e) { size = 0; }
     root.appendChild(h('section', { class: 'card narrow' }, h('h2', { text: 'Where this data lives' }),
-      h('p', { text: 'This portal’s working data is kept in this browser, about ' + Math.max(1, Math.round(size / 1024)) + ' KB of settings, requests, appointments and customers.' }),
+      h('p', { text: 'This portal’s working data is kept in this browser, about ' + Math.max(1, Math.round(size / 1024)) + ' KB of settings, requests, jobs and customers.' }),
       h('p', { class: 'note', text: 'Clearing this browser’s data, or using a different browser or device, starts this device fresh.' })));
     var saved = h('div', { class: 'saved', 'aria-live': 'polite' });
     var file = h('input', { type: 'file', accept: 'application/json,.json', class: 'sr', id: 'restore', 'aria-label': 'Choose a backup file' });
@@ -140,14 +116,14 @@
         var st; try { st = JSON.parse(rd.result); } catch (e) { note(saved, 'That is not a valid backup file (it is not JSON). Nothing was changed.', true); return; }
         var okShape = st && st.v === 1 && st.site && st.published && ['requests', 'appts', 'clients', 'timeoff', 'people', 'history'].every(function (k) { return Array.isArray(st[k]); }) && st.settings && st.settings.templates;
         if (!okShape) { note(saved, 'That file is not a backup from this portal, or it is from a newer version. Nothing was changed.', true); return; }
-        ui.confirm('Replace everything with this backup?', 'Your current data (' + S.state.requests.length + ' requests, ' + S.state.appts.length + ' appointments, ' + S.state.clients.length + ' customers) will be replaced by the backup (' + st.requests.length + ', ' + st.appts.length + ', ' + st.clients.length + '). Download a backup first if you might want it back.', 'Replace with backup', true).then(function (ok) {
+        ui.confirm('Replace everything with this backup?', 'Your current data (' + S.state.requests.length + ' requests, ' + S.state.appts.length + ' jobs, ' + S.state.clients.length + ' customers) will be replaced by the backup (' + st.requests.length + ', ' + st.appts.length + ', ' + st.clients.length + '). Download a backup first if you might want it back.', 'Replace with backup', true).then(function (ok) {
           if (!ok) return; S.replace(st); note(saved, S.error ? S.error : 'Backup restored.', !!S.error); OA.rerender();
         });
       };
       rd.readAsText(fl);
     });
     root.appendChild(h('section', { class: 'card narrow' }, h('h2', { text: 'Backup' }),
-      h('p', { text: 'A backup is one file with requests, appointments, customers and settings.' }),
+      h('p', { text: 'A backup is one file with requests, jobs, customers and settings.' }),
       h('div', { class: 'row wrap' }, ui.btn('Download backup', function () { OA.download('on-the-go-portal-backup-' + OA.todayISO() + '.json', JSON.stringify(S.state, null, 1)); ui.toast('Backup downloaded. Check your Downloads folder.'); }, 'primary'), h('label', { class: 'btn', for: 'restore', text: 'Restore from a backup' }), file), saved));
     root.appendChild(h('section', { class: 'card narrow' }, h('h2', { text: 'This device' }),
       h('p', { text: 'This device keeps its own copy of the portal’s working data in this browser.' }),

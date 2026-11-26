@@ -5,11 +5,11 @@
 
   function visits(c) { return S.state.appts.filter(function (a) { return a.clientId === c.id; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); }
   function lastVisit(c) { var t = OA.todayISO(); var v = visits(c).filter(function (a) { return a.status === 'done'; })[0]; return v ? v.date : null; }
-  function upcoming(c) { var t = OA.todayISO(); return visits(c).filter(function (a) { return a.date >= t && (a.status === 'booked' || a.status === 'arrived'); }).reverse()[0] || null; }
+  function upcoming(c) { var t = OA.todayISO(); return visits(c).filter(function (a) { return a.date >= t && (a.status === 'scheduled' || a.status === 'arrived'); }).reverse()[0] || null; }
 
   function list(q) {
     var root = h('div', { class: 'page' }), all = OA.scopeClients(S.state.clients);
-    root.appendChild(ui.pageHead('Customers', 'Everyone who has asked or booked, with the vehicle they bring in.', [ui.btn('New appointment', function () { OA.apptDialog(null, {}).then(function (r) { if (r) OA.go('clients/' + r.clientId); }); }, 'primary')]));
+    root.appendChild(ui.pageHead('Customers', 'Everyone who has asked or had work done, with the vehicle they bring in.', [ui.btn('Schedule a job', function () { OA.jobDialog(null, {}).then(function (r) { if (r) OA.go('clients/' + r.clientId); }); }, 'primary')]));
     var search = ui.input(q.q || '', { type: 'search', placeholder: 'Search name, phone or vehicle', 'aria-label': 'Search customers' });
     root.appendChild(h('div', { class: 'toolbar' }, search));
     var body = h('div', { class: 'ledger', role: 'list' }); root.appendChild(body);
@@ -20,7 +20,7 @@
         if (!term) return true;
         return c.name.toLowerCase().indexOf(term) >= 0 || (c.vehicle || '').toLowerCase().indexOf(term) >= 0 || (digs.length >= 3 && OA.digits(c.phone).indexOf(digs) >= 0);
       }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-      if (!rows.length) { body.appendChild(ui.empty(all.length ? 'No customers match' : 'No customers yet', all.length ? 'Try fewer letters.' : 'Customers appear here when a request or appointment is added.')); return; }
+      if (!rows.length) { body.appendChild(ui.empty(all.length ? 'No customers match' : 'No customers yet', all.length ? 'Try fewer letters.' : 'Customers appear here when a request or job is added.')); return; }
       rows.forEach(function (c) {
         var lv = lastVisit(c), up = upcoming(c);
         body.appendChild(h('a', { class: 'ledger-row cli', href: '#/clients/' + c.id, role: 'listitem' },
@@ -42,7 +42,7 @@
     var actions = [];
     if (c.phone && OA.phoneOk(c.phone)) actions.push(h('a', { class: 'btn small', href: OA.telHref(c.phone), text: 'Call' }));
     actions.push(ui.btn('Write a text', function () { ui.message({ key: 'blank', ctx: { name: c.name }, phone: c.phone, title: 'Text ' + OA.first(c.name) }); }, 'small'));
-    actions.push(ui.btn('New appointment', function () { OA.apptDialog(null, { client: c.name, phone: c.phone }).then(function (r) { if (r) rer(); }); }, 'small primary'));
+    actions.push(ui.btn('Schedule a job', function () { OA.jobDialog(null, { client: c.name, phone: c.phone }).then(function (r) { if (r) rer(); }); }, 'small primary'));
     root.appendChild(ui.pageHead(c.name, c.phone ? OA.fmtPhone(c.phone) : 'No phone number on file', actions));
 
     var f = { name: ui.input(c.name), phone: OA.phoneInput(c.phone), email: ui.input(c.email, { type: 'email' }), vehicle: ui.input(c.vehicle || '', { placeholder: 'e.g. 2019 Honda CR-V' }), notes: ui.area(c.notes, { rows: 4, placeholder: 'What to remember about this customer and their vehicle. Only the shop sees this.' }) };
@@ -59,7 +59,7 @@
     }
     Object.keys(f).forEach(function (k) { f[k].addEventListener('change', save); });
     root.appendChild(h('div', { class: 'two' },
-      h('section', { class: 'card' }, h('h2', { text: 'Contact' }), h('div', { class: 'form-grid' }, ui.field('Name', f.name), ui.field('Phone', f.phone), ui.field('Email', f.email, null, 'span2'), ui.field('Vehicle', f.vehicle, 'The vehicle they usually bring in. Each appointment can carry its own.', 'span2')), saved),
+      h('section', { class: 'card' }, h('h2', { text: 'Contact' }), h('div', { class: 'form-grid' }, ui.field('Name', f.name), ui.field('Phone', f.phone), ui.field('Email', f.email, null, 'span2'), ui.field('Vehicle', f.vehicle, 'The vehicle they usually bring in. Each job can carry its own.', 'span2')), saved),
       h('section', { class: 'card' }, h('h2', { text: 'Notes' }), f.notes, h('p', { class: 'note', text: 'Notes save as you type away from the box. Only the shop sees them.' }))));
 
     var tl = h('ol', { class: 'log wide' }), vs = visits(c);
@@ -67,7 +67,7 @@
     if (!vs.length && !reqs.length) tl.appendChild(h('li', {}, h('span', { text: 'No visits or requests yet.' })));
     vs.forEach(function (a) {
       tl.appendChild(h('li', {}, h('time', { text: OA.fmtLong(a.date) + ', ' + OA.fmtTime(a.start) }),
-        h('span', {}, h('button', { type: 'button', class: 'link', text: (OA.APPT_TYPES[a.type] + (a.piece ? ': ' + a.piece : '')) + ' with ' + OA.chairName(a.artist), on: { click: function () { OA.apptDialog(a).then(function (r) { if (r) rer(); }); } } }), ' ', ui.chip(OA.APPT_STATUS[a.status], a.status === 'done' ? 'ok' : a.status === 'noshow' ? 'bad' : a.status === 'cancelled' ? 'quiet' : ''), a.price ? ' ' + a.price : '')));
+        h('span', {}, h('button', { type: 'button', class: 'link', text: (OA.JOB_TYPES[a.type] + (a.piece ? ': ' + a.piece : '')) + ' · ' + OA.assigneeName(a), on: { click: function () { OA.jobDialog(a).then(function (r) { if (r) rer(); }); } } }), ' ', ui.chip(OA.JOB_STATUS[a.status], a.status === 'done' ? 'ok' : a.status === 'noshow' ? 'bad' : a.status === 'cancelled' ? 'quiet' : ''), a.price ? ' ' + a.price : '')));
     });
     reqs.forEach(function (r) { tl.appendChild(h('li', {}, h('time', { text: OA.fmtStamp(r.created) }), h('span', {}, h('a', { href: '#/requests/' + r.id, text: 'Request: ' + ((r.services && r.services.length ? r.services.join(', ') : '') || r.idea || 'no details').slice(0, 70) }), ' ', ui.statusChip(r.status)))); });
     root.appendChild(ui.section('History', tl));

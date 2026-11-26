@@ -6,10 +6,20 @@
   var OA = window.OA, KEY = 'otgs:state:v1';
   var S = OA.store = { state: null, error: null, subs: [], seq: 0 };
 
-  OA.STATUSES = ['New', 'Contacted', 'Quoted', 'Booked', 'Closed'];
-  OA.STATUS_LABEL = { 'New': 'New', 'Contacted': 'Contacted', 'Quoted': 'Quoted', 'Booked': 'Booked', 'Closed': 'Closed' };
-  OA.APPT_STATUS = { booked: 'Booked', arrived: 'Checked in', done: 'Done', noshow: 'No-show', cancelled: 'Cancelled' };
-  OA.APPT_TYPES = { service: 'Service', repair: 'Repair', diagnostic: 'Diagnostics', inspection: 'PA state inspection', other: 'Other' };
+  OA.STATUSES = ['New', 'Contacted', 'Quoted', 'Scheduled', 'Closed'];
+  OA.STATUS_LABEL = { 'New': 'New', 'Contacted': 'Contacted', 'Quoted': 'Quoted', 'Scheduled': 'Scheduled', 'Closed': 'Closed' };
+  OA.JOB_STATUS = { scheduled: 'Scheduled', arrived: 'Checked in', diagnosing: 'Diagnosing', approval: 'Waiting on approval', parts: 'Waiting on parts', inprogress: 'In progress', ready: 'Ready for pickup', done: 'Done', noshow: 'No-show', cancelled: 'Cancelled' };
+  /* A job is a car moving through stages, not an event at a time. This
+     is the flow, in order; No-show and Cancelled are side exits, not
+     stages. JOB_IN_SHOP is the stretch where the car is physically at
+     the shop: those jobs stay pinned on Today until they are Done. */
+  OA.JOB_STAGES = ['scheduled', 'arrived', 'diagnosing', 'approval', 'parts', 'inprogress', 'ready', 'done'];
+  OA.JOB_IN_SHOP = ['arrived', 'diagnosing', 'approval', 'parts', 'inprogress', 'ready'];
+  OA.JOB_TYPES = { service: 'Service', repair: 'Repair', diagnostic: 'Diagnostics', inspection: 'PA state inspection', other: 'Other' };
+  /* How long a job of each kind usually takes. Used only to give the
+     record an end time for the shop calendar copy; the portal never
+     asks for an end time and never shows one. */
+  OA.JOB_DUR = { service: 60, repair: 120, diagnostic: 60, inspection: 60, other: 60 };
 
   /* Saved state gets the shapes newer code expects, so nothing
      downstream has to ask. There is no published site copy in this
@@ -18,6 +28,8 @@
     if (!st || !st.site) return st;
     if (!Array.isArray(st.site.announcements)) st.site.announcements = [];
     if (!Array.isArray(st.site.shops)) st.site.shops = [];
+    if (!st.settings) st.settings = {};
+    if (!st.settings.shopFilter) st.settings.shopFilter = 'all';
     return st;
   };
   OA.clearLive = function () { /* no live copy is kept by this portal */ };
@@ -77,11 +89,10 @@
     ack: { name: 'Got your request', body: 'Hi {first}, this is {shop}. We got your request and will get back to you soon.' },
     details: { name: 'Ask for details', body: 'Hi {first}, thanks for reaching out. Can you tell us the year, make and model of your vehicle, and a bit more about what it is doing? We will put a quote together after that.' },
     quote: { name: 'Send the quote', body: 'Hi {first}, {artist} can take care of this for about {quote}. Pricing varies by vehicle, so call either shop and we will give you an honest, upfront quote.' },
-    confirm: { name: 'Booking confirmation', body: 'Hi {first}, you are booked with {artist} on {date} at {time}. Reply here if anything changes. {shop}, {address}' },
-    reminder: { name: 'Appointment reminder', body: 'Hi {first}, a reminder about your appointment with {artist} on {date} at {time} at {shop}, {address}. See you then!' },
+    confirm: { name: 'Job confirmation', body: 'Hi {first}, your job at {shop} is scheduled for {date} at {time}. Reply here if anything changes. {address}' },
+    reminder: { name: 'Job reminder', body: 'Hi {first}, a reminder about your job at {shop} on {date} at {time}. {address}. See you then!' },
     aftercare: { name: 'Service follow-up', body: 'Hi {first}, it is {shop} checking in after your visit. How is the vehicle running? Let us know if anything feels off.' },
     review: { name: 'Ask for a review', body: 'Thanks again for coming in, {first}! If you have a minute, a Google review helps a small shop a lot: {reviewLink}' },
-    waitlist: { name: 'Openings this week', body: 'Hi {first}, we have openings this week if you still need the work done. Want to set up a time? {shop}' },
     inspection: { name: 'Inspection reminder', body: 'Hi {first}, this is {shop}. Your PA state inspection is coming due. Call either shop and we will set up a time.' },
     blank: { name: 'New text', body: 'Hi {first}, ' },
     decline: { name: 'Polite decline', body: 'Hi {first}, thanks so much for thinking of us. This is not a job we can take on right now, but we would be glad to help with something else.' }
@@ -93,7 +104,7 @@
     /* The team of record. The internal list keeps the portal's long-standing
        key; what anyone sees is team members, never the old trade's words. */
     var team = seed.team.map(function (a) {
-      return { slug: a.slug, name: a.name, role: a.role || '', ig: '', socials: [], bio: '', portrait: '', books: 'open', until: '', visible: true, removedAt: null };
+      return { slug: a.slug, name: a.name, role: a.role || '', ig: '', socials: [], bio: '', portrait: '', visible: true, removedAt: null };
     });
     var site = {
       shop: { name: seed.name, short: seed.shortName, phone: seed.phoneDisplay, street: seed.street, town: seed.town, region: seed.region, zip: seed.zip, facebook: seed.facebook },
@@ -113,7 +124,7 @@
       v: 1, anchor: today, created: Date.now(), touched: false,
       site: site, published: { at: Date.now(), by: '', site: OA.clone(site) }, history: [],
       requests: [], appts: [], clients: [], timeoff: [],
-      settings: { reviewLink: '', templates: tpl, rating: { stars: seed.rating.stars, count: seed.rating.count, source: seed.rating.source } },
+      settings: { reviewLink: '', shopFilter: 'all', templates: tpl, rating: { stars: seed.rating.stars, count: seed.rating.count, source: seed.rating.source } },
       people: [
         { id: 'p1', name: 'Carlos Lozada', email: 'onthegoservicesllc23@gmail.com', role: 'owner', artist: '' },
         { id: 'p2', name: 'ThoMas Mari', email: '', role: 'owner', artist: '' },
@@ -136,7 +147,7 @@
   var DBN = 'otgs-images', urlCache = {};
   function db() {
     return new Promise(function (res, rej) {
-      if (!window.indexedDB) { rej(new Error('This browser has no photo storage (IndexedDB is unavailable).')); return; }
+      if (!window.indexedDB) { rej(new Error('This browser has no photo storage (IndexedDB is not supported).')); return; }
       var rq = indexedDB.open(DBN, 1);
       rq.onupgradeneeded = function () { rq.result.createObjectStore('blobs'); };
       rq.onsuccess = function () { res(rq.result); };

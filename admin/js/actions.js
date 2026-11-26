@@ -7,13 +7,23 @@
 
   /* ---------- lookups ---------- */
   OA.nick = function (a) { var m = (a.name.match(/["\u201c]([^"\u201d]+)["\u201d]/) || [])[1]; var n = m || OA.first(a.name); return n.charAt(0).toUpperCase() + n.slice(1); };
-  /* The team, in the shape the schedule screens have always used:
-     one entry per team member who can take appointments. */
+  /* The team, in the shape the screens use: one entry per team member
+     a job can be assigned to. */
   OA.chairs = function () {
     return st().site.artists.filter(function (a) { return !a.removedAt; }).map(function (a) { return { slug: a.slug, name: OA.nick(a), full: a.name }; });
   };
   OA.artist = function (slug) { return st().site.artists.filter(function (a) { return a.slug === slug; })[0] || null; };
   OA.chairName = function (slug) { if (!slug) return 'No preference'; var c = OA.chairs().filter(function (x) { return x.slug === slug; })[0]; if (c) return c.name; var a = OA.artist(slug); return a ? OA.nick(a) : slug; };
+  /* Who a job is assigned to, in words. The shop chooses; a job can sit unassigned. */
+  OA.assigneeName = function (a) { return a.artist ? OA.chairName(a.artist) : 'Unassigned'; };
+
+  /* ---------- which shop the screens are showing ---------- */
+  /* One filter for Today and Calendar: a shop id, or 'all'. It is kept
+     in the portal's own state, so the last choice is the one that
+     comes back next visit. */
+  OA.shopFilter = function () { var v = st().settings.shopFilter; return v === 'harrisburg' || v === 'middletown' ? v : 'all'; };
+  OA.setShopFilter = function (v) { if (st().settings.shopFilter !== v) { st().settings.shopFilter = v; S.commit(); } };
+  OA.jobAtShop = function (a) { var f = OA.shopFilter(); return f === 'all' || (a.location || 'harrisburg') === f; };
   OA.req = function (id) { return st().requests.filter(function (r) { return r.id === id; })[0] || null; };
   OA.appt = function (id) { return st().appts.filter(function (a) { return a.id === id; })[0] || null; };
   OA.client = function (id) { return st().clients.filter(function (c) { return c.id === id; })[0] || null; };
@@ -102,91 +112,74 @@
     return true;
   };
 
-  /* ---------- appointments ---------- */
-  OA.apptConflicts = function (d, ignoreId) {
-    var s = OA.mins(d.start), e = OA.mins(d.end), out = [];
-    st().appts.forEach(function (a) {
-      if (a.id === ignoreId || a.date !== d.date || a.artist !== d.artist || a.status === 'cancelled') return;
-      if (s < OA.mins(a.end) && e > OA.mins(a.start)) out.push(a.client + ', ' + OA.fmtRange(a.start, a.end));
-    });
-    st().timeoff.forEach(function (t) {
-      if (t.date !== d.date || t.artist !== d.artist) return;
-      if (s < OA.mins(t.end) && e > OA.mins(t.start)) out.push('Time off' + (t.note ? ' (' + t.note + ')' : '') + ', ' + OA.fmtRange(t.start, t.end));
-    });
-    return out;
-  };
-  OA.validateAppt = function (d, ignoreId) {
+  /* ---------- jobs ----------
+     A job is work the shop has scheduled. The shop picks the date and
+     time itself and assigns the job to whoever it chooses (or leaves it
+     unassigned). Nothing here checks one person against another: two
+     jobs at the same time are the shop's call, not an error. */
+  OA.validateJob = function (d, ignoreId) {
     var errs = [];
     if (!String(d.client || '').trim()) errs.push('Add the customer’s name.');
-    if (!d.artist) errs.push('Pick who it is with.');
     if (!OA.validISO(d.date)) errs.push('Pick a date.');
-    if (!d.start || !d.end) errs.push('Set a start and end time.');
-    else if (OA.mins(d.end) <= OA.mins(d.start)) errs.push('The end time has to be after the start time.');
+    if (!d.start) errs.push('Set a drop-off time.');
     if (d.phone && !OA.phoneOk(d.phone, ignoreId && OA.appt(ignoreId) && (OA.client(OA.appt(ignoreId).clientId) || {}).phone)) errs.push(OA.PHONE_MSG);
     if (!errs.length && !ignoreId && OA.validISO(d.date) && d.date < OA.todayISO()) errs.push('That date has already passed. Pick today or later.');
-    if (!errs.length) {
-      var dup = st().appts.filter(function (x) { return x.id !== ignoreId && x.date === d.date && x.status !== 'cancelled' && x.artist !== d.artist && OA.mins(d.start) < OA.mins(x.end) && OA.mins(d.end) > OA.mins(x.start) && ((d.clientId && x.clientId === d.clientId) || (d.phone && OA.digits(x.client && OA.client(x.clientId) && OA.client(x.clientId).phone) === OA.digits(d.phone) && OA.digits(d.phone).length >= 7)); })[0];
-      if (dup) errs.push('This customer is already booked then, with ' + OA.chairName(dup.artist) + ' (' + OA.fmtRange(dup.start, dup.end) + ').');
-    }
-    if (!errs.length) { var c = OA.apptConflicts(d, ignoreId); if (c.length) errs.push((OA.chairName(d.artist)) + ' is already busy then: ' + c.join('; ') + '.'); }
     return errs;
   };
-  act.saveAppt = function (d, id) {
-    var errs = OA.validateAppt(d, id); if (errs.length) return { ok: false, errors: errs };
+  act.saveJob = function (d, id) {
+    var errs = OA.validateJob(d, id); if (errs.length) return { ok: false, errors: errs };
     var c = act.ensureClient(d.client, d.phone), a = id ? OA.appt(id) : null;
     var veh = d.vehicle || { year: '', make: '', model: '' };
     if (OA.vehicleText(veh) && !c.vehicle) c.vehicle = OA.vehicleText(veh);
-    var rec = { date: d.date, artist: d.artist, start: d.start, end: d.end, client: c.name, clientId: c.id, piece: d.piece || '', type: d.type || 'service', location: d.location || 'harrisburg', vehicle: veh, price: d.price || '', note: d.note || '' };
+    /* A repair job has no known end, so nobody is asked for one. The
+       record still carries an end, worked out from the drop-off time
+       and the kind of work, because the shop calendar copy needs one.
+       It is never shown anywhere. */
+    var end = OA.hhmm(Math.min(23 * 60 + 45, OA.mins(d.start) + (OA.JOB_DUR[d.type] || 60)));
+    var rec = { date: d.date, artist: d.artist || '', start: d.start, end: end, client: c.name, clientId: c.id, piece: d.piece || '', type: d.type || 'service', location: d.location || 'harrisburg', vehicle: veh, price: d.price || '', note: d.note || '', waiting: !!d.waiting };
     if (a) Object.keys(rec).forEach(function (k) { a[k] = rec[k]; });
-    else { a = Object.assign({ id: OA.uid('a'), status: 'booked', requestId: d.requestId || '', followUp: null }, rec); st().appts.push(a); }
+    else { a = Object.assign({ id: OA.uid('a'), status: 'scheduled', requestId: d.requestId || '', followUp: null }, rec); st().appts.push(a); }
     var r = a.requestId && OA.req(a.requestId);
     if (r && !r.apptId) r.apptId = a.id;
     if (OA.gcal) OA.gcal.onChange(a);
     S.commit(); return { ok: true, appt: a };
   };
-  act.setApptStatus = function (a, status) {
+  act.setJobStatus = function (a, status) {
     if (a.status === status) return false;
     a.status = status; if (OA.gcal) OA.gcal.onChange(a);
     var r = a.requestId && OA.req(a.requestId);
     if (r) {
-      log(r, 'Appointment ' + OA.APPT_STATUS[status].toLowerCase() + ' (' + OA.fmtShort(a.date) + ')');
+      log(r, 'Job ' + OA.JOB_STATUS[status].toLowerCase() + ' (' + OA.fmtShort(a.date) + ')');
       if (status === 'cancelled' && r.apptId === a.id) {
         r.apptId = '';
-        if (r.status === 'Booked') { var to = r.askedAt ? 'Quoted' : 'Contacted'; r.status = to; log(r, 'Back to ' + OA.STATUS_LABEL[to] + ' until a new time is set', { kind: 'status', to: to }); }
+        if (r.status === 'Scheduled') { var to = r.askedAt ? 'Quoted' : 'Contacted'; r.status = to; log(r, 'Back to ' + OA.STATUS_LABEL[to] + ' until the shop schedules it again', { kind: 'status', to: to }); }
       }
     }
     S.commit(); return true;
   };
-  act.linkAppt = function (r, a) {
+  act.linkJob = function (r, a) {
     r.apptId = a.id; r.clientId = a.clientId; a.requestId = r.id;
     if (!r.artist) r.artist = a.artist;
-    log(r, 'Booked ' + OA.fmtDow(a.date) + ' at ' + OA.fmtTime(a.start) + ' with ' + OA.chairName(a.artist) + ' at ' + OA.shopName(a.location));
-    r.status = 'Booked';
+    log(r, 'Scheduled ' + OA.fmtDow(a.date) + ' at ' + OA.fmtTime(a.start) + ' at ' + OA.shopName(a.location) + (a.artist ? ', assigned to ' + OA.chairName(a.artist) : ', unassigned'));
+    r.status = 'Scheduled';
     if (!r.repliedAt) r.repliedAt = Date.now();
     S.commit();
   };
-  act.bookFromRequest = function (r, d) {
+  act.scheduleFromRequest = function (r, d) {
     var existing = r.apptId && OA.appt(r.apptId);
     if (existing && existing.status !== 'cancelled') return { ok: true, appt: existing, already: true };
     d.requestId = r.id;
-    var res = act.saveAppt(d); if (!res.ok) return res;
+    var res = act.saveJob(d); if (!res.ok) return res;
     r.apptId = res.appt.id; r.clientId = res.appt.clientId;
-    log(r, 'Booked ' + OA.fmtDow(d.date) + ' at ' + OA.fmtTime(d.start) + ' with ' + OA.chairName(d.artist)); act.setStatus(r, 'Booked');
+    log(r, 'Scheduled ' + OA.fmtDow(d.date) + ' at ' + OA.fmtTime(d.start) + (d.artist ? ', assigned to ' + OA.chairName(d.artist) : ', unassigned')); act.setStatus(r, 'Scheduled');
     if (d.artist && !r.artist) r.artist = d.artist;
     S.commit(); return res;
   };
-  act.addTimeoff = function (d) {
-    if (!d.artist || !OA.validISO(d.date) || !d.start || !d.end || OA.mins(d.end) <= OA.mins(d.start)) return { ok: false, errors: ['Pick who, a date, and a start time before the end time.'] };
-    var clash = st().appts.filter(function (a) { return a.date === d.date && a.artist === d.artist && a.status !== 'cancelled' && OA.mins(d.start) < OA.mins(a.end) && OA.mins(d.end) > OA.mins(a.start); });
-    st().timeoff.push({ id: OA.uid('t'), artist: d.artist, date: d.date, start: d.start, end: d.end, note: d.note || '' });
-    S.commit(); return { ok: true, clashes: clash };
-  };
-  act.removeTimeoff = function (id) { st().timeoff = st().timeoff.filter(function (t) { return t.id !== id; }); S.commit(); };
   act.followUpSent = function (a) { if (a.followUp) return false; a.followUp = 'sent'; S.commit(); return true; };
   act.reviewAsked = function (a) { if (a.reviewAsked) return false; a.reviewAsked = 'sent'; S.commit(); return true; };
 
   /* ---------- messages ---------- */
-  /* The address of one shop, or of the shop an appointment belongs to. */
+  /* The address of one shop, or of the shop a job belongs to. */
   OA.addressLine = function (locId) {
     var s = OA.shopOf(locId);
     if (s) return s.street + ', ' + s.town + ', ' + s.region;
@@ -212,12 +205,11 @@
     var replied = recent.filter(function (r) { return r.repliedAt && r.repliedAt >= r.created; });
     var hrs = replied.map(function (r) { return (r.repliedAt - r.created) / 3600000; }).sort(function (a, b) { return a - b; });
     var median = hrs.length ? hrs[Math.floor(hrs.length / 2)] : null;
-    var decided = s.requests.filter(function (r) { return r.status === 'Booked' || (r.status === 'Closed'); });
-    var booked = s.requests.filter(function (r) { return r.status === 'Booked' || r.apptId; });
-    var pastAppts = s.appts.filter(function (a) { return OA.diffDays(today, a.date) > 0 && OA.diffDays(today, a.date) <= 60 && (a.status === 'done' || a.status === 'noshow'); });
-    var ns = pastAppts.filter(function (a) { return a.status === 'noshow'; }).length;
+    var decided = s.requests.filter(function (r) { return r.status === 'Scheduled' || (r.status === 'Closed'); });
+    var scheduled = s.requests.filter(function (r) { return r.status === 'Scheduled' || r.apptId; });
+    var done30 = s.appts.filter(function (a) { return a.status === 'done' && OA.diffDays(today, a.date) >= 0 && OA.diffDays(today, a.date) <= 30; }).length;
     var week = s.appts.filter(function (a) { var d = OA.diffDays(a.date, today); return d >= 0 && d < 7 && a.status !== 'cancelled'; }).length;
-    return { requests30: recent.length, medianReplyH: median, bookedOf: booked.length, decided: decided.length, noShows: ns, pastCount: pastAppts.length, week: week };
+    return { requests30: recent.length, medianReplyH: median, scheduledOf: scheduled.length, decided: decided.length, done30: done30, week: week };
   };
   OA.followUpsDue = function () {
     var today = OA.todayISO();
@@ -227,6 +219,6 @@
     var today = OA.todayISO();
     return st().appts.filter(function (a) { return a.status === 'done' && !a.reviewAsked && OA.diffDays(today, a.date) >= 0 && OA.diffDays(today, a.date) <= 7; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   };
-  OA.openRequests = function () { return st().requests.filter(function (r) { return r.status !== 'Closed' && r.status !== 'Booked'; }); };
+  OA.openRequests = function () { return st().requests.filter(function (r) { return r.status !== 'Closed' && r.status !== 'Scheduled'; }); };
 
 })();

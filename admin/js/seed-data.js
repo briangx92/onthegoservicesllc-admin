@@ -1,7 +1,7 @@
 /* On The Go Services LLC facts, copied from the shop's own website:
    the two shops and their phones, the hours (the same at both shops),
    the service list, and the team of record. Nothing else is seeded:
-   no customers, no appointments, no requests. */
+   no customers, no jobs, no requests. */
 window.OA_SEED_SITE = {
   "name": "On The Go Services LLC",
   "shortName": "On The Go",

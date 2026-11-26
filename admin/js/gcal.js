@@ -2,7 +2,7 @@
    Google credentials never reach the browser: the Worker holds the service account.
    Honest-status rule: `connected` is true only after the Worker has answered a probe.
    Any failure (no server address, unreachable, 503 not_configured, Access 403) leaves
-   the portal in the same not-connected behaviour as the old placeholder: appointments
+   the portal in the same not-connected behaviour as the old placeholder: jobs
    carry no sync state until sync really exists. */
 (function () {
   'use strict';
@@ -50,7 +50,7 @@
         var code = (j && typeof j.error === 'string' && j.error) || '';
         if (r.status === 503 && code === 'not_configured') throw new Error('The calendar server answered, but Google Calendar is not configured on it yet (the service account secret or a calendar share is missing).');
         if (r.status === 403) throw new Error('The calendar server refused the request (' + (code || 'forbidden') + '). If Access sign-in is required, sign in to the portal first.');
-        if (r.status === 409 && code === 'overlap') throw new Error('Google Calendar already has something for that team member at that time (overlap).');
+        if (r.status === 409 && code === 'overlap') throw new Error('Google Calendar already has something at that time (overlap).');
         throw new Error('The calendar server answered with an error (' + r.status + (code ? ': ' + code : '') + ').');
       });
     }, function () { throw new Error('Could not reach the calendar server. Check the connection, then try again.'); });
@@ -67,7 +67,7 @@
     connected: false,
     base: base,
     status: function () {
-      if (gcal.connected) return { connected: true, text: 'Connected', reason: 'Appointments are added to the shop\u2019s booking calendar. Changes and cancellations go through the same connection.' };
+      if (gcal.connected) return { connected: true, text: 'Connected', reason: 'Scheduled jobs are placed on the shop calendar. Changes and cancellations go through the same connection.' };
       return { connected: false, text: probe.done ? 'Not connected' : 'Not checked', reason: probe.reason };
     },
     /* Probe, not OAuth: the door is Cloudflare Access on the portal hostname or the
@@ -91,7 +91,7 @@
     push: function (a) {
       if (a.status === 'cancelled') return gcal.remove(a);
       if (a.gcalEventId && a.sync && a.sync.snapshot && a.sync.snapshot !== snap(a)) {
-        var editErr = new Error('This appointment changed after it was pushed, and the calendar server has no update route yet, so the old event is still on Google Calendar as it was. The server needs an update action before edits can sync.');
+        var editErr = new Error('This job changed after it was pushed, and the calendar server has no update route yet, so the old event is still on Google Calendar as it was. The server needs an update action before edits can sync.');
         mark(a, { state: 'failed', at: Date.now(), error: editErr.message, snapshot: a.sync.snapshot });
         return Promise.reject(editErr);
       }
@@ -124,12 +124,12 @@
         throw e;
       });
     },
-    /* Called by every action that adds, changes or cancels an appointment.
+    /* Called by every action that adds, changes or cancels a job.
        Not connected (never probed, probe failed, no server address): does nothing,
-       exactly like the placeholder, so appointments carry no fake sync state.
-       Connected: marks the appointment pending, pushes, and the answer sets
+       exactly like the placeholder, so jobs carry no fake sync state.
+       Connected: marks the job pending, pushes, and the answer sets
        a.sync to 'ok' (with the Google event id on a.gcalEventId) or 'failed'
-       with a reason, which is what the calendar chip, the appointment dialog
+       with a reason, which is what the calendar chip, the job dialog
        and Today's "Needs you" list already read. */
     onChange: function (a) {
       if (!gcal.connected) return;
@@ -137,14 +137,14 @@
       if (a.status === 'cancelled') gcal.remove(a).catch(function () { /* the failure is on a.sync */ });
       else gcal.push(a).catch(function () { /* the failure is on a.sync */ });
     },
-    /* Appointments whose last push did not reach Google. */
+    /* Jobs whose last push did not reach Google. */
     needsAttention: function () { return S.state.appts.filter(function (a) { return a.sync && (a.sync.state === 'failed') && a.status !== 'cancelled'; }); },
-    /* Pure mapping from a portal appointment to a Google Calendar event resource. Safe to call and to test today. */
+    /* Pure mapping from a scheduled job to a Google Calendar event resource. Safe to call and to test today. */
     toEvent: function (a) {
       var TZ = OA.gcalSettings().tz, detail = OA.gcalSettings().detail, shop = S.state.site.shop, c = OA.client(a.clientId);
       var who = OA.first(a.client) + (a.client.split(/\s+/)[1] ? ' ' + a.client.split(/\s+/)[1].charAt(0) + '.' : '');
       var ev = {
-        summary: who + ', ' + OA.APPT_TYPES[a.type].toLowerCase() + ' with ' + OA.chairName(a.artist),
+        summary: who + ', ' + OA.JOB_TYPES[a.type].toLowerCase() + ' at ' + OA.shopName(a.location) + (a.artist ? ' (' + OA.chairName(a.artist) + ')' : ''),
         location: OA.addressLine(),
         start: { dateTime: a.date + 'T' + a.start + ':00', timeZone: TZ },
         end: { dateTime: a.date + 'T' + a.end + ':00', timeZone: TZ },

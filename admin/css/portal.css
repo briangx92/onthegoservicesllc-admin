@@ -91,7 +91,7 @@ a.link { text-decoration: underline; }
 .chip.st-new { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .chip.st-contacted { background: var(--infobg); color: var(--info); border-color: transparent; }
 .chip.st-quoted { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.chip.st-booked { background: var(--okbg); color: var(--ok); border-color: transparent; }
+.chip.st-scheduled { background: var(--okbg); color: var(--ok); border-color: transparent; }
 .avatar { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .82rem; flex: none; font-stretch: 110%; }
 .avatar.lg { width: 44px; height: 44px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.2rem; display: grid; gap: .8rem; align-content: start; box-shadow: var(--shadow); }
@@ -158,10 +158,18 @@ a.ledger-row:hover { background: var(--surface); }
 .appt { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: .7rem; padding: .75rem .9rem; border-bottom: 1px solid var(--line2); border-left: 4px solid var(--line); }
 .appt:last-child { border-bottom: 0; }
 .appt.st-arrived { border-left-color: var(--ok); background: color-mix(in srgb, var(--okbg) 40%, transparent); } .appt.st-done { opacity: .72; border-left-color: var(--ok); } .appt.st-noshow { border-left-color: var(--bad); }
+.appt.st-diagnosing, .appt.st-approval, .appt.st-parts { border-left-color: var(--warn); } .appt.st-inprogress { border-left-color: var(--accent); } .appt.st-ready { border-left-color: var(--ok); }
+.lane.inshop { border-color: var(--accent-line); }
+/* Stage controls on a job row: thumb-sized, tapped with the car in the bay. */
+.jobstage { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.jobstage .stage-select { width: auto; min-height: 44px; font-weight: 600; }
+.btn.stage-next, .btn.stage-btn { min-height: 44px; padding: .5rem 1rem; }
+.chip.stage { font-size: .82rem; }
+.shopfilter { margin: .2rem 0 .6rem; } .shopfilter .seg-b { min-height: 40px; padding: .45rem .9rem; }
 .appt.off { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--line2) 8px 9px); }
 .appt-time { display: grid; align-content: start; font-variant-numeric: tabular-nums; font-size: .86rem; color: var(--ink2); } .appt-time b { color: var(--ink); font-size: .95rem; }
 .appt-title { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; } .appt-title a { font-weight: 700; color: var(--ink); } .type { font-size: .8rem; color: var(--ink2); }
-.appt-piece { color: var(--ink2); font-size: .9rem; }
+.appt-piece { color: var(--ink2); font-size: .9rem; display: flex; flex-wrap: wrap; gap: .15rem .6rem; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; margin: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .stats > div { padding: .8rem 1rem .8rem 0; } .stats dt { font-size: .82rem; color: var(--ink2); } .stats dd { margin: 0; font-size: 1.4rem; font-weight: 700; font-stretch: 108%; } .stats dd.note { font-size: .78rem; font-weight: 400; }
 
@@ -219,6 +227,8 @@ a.ledger-row:hover { background: var(--surface); }
 .cal-appt .chip { white-space: normal; max-width: 100%; border-radius: 10px; line-height: 1.25; padding: .12rem .5rem; overflow-wrap: anywhere; }
 .cal-appt.c1 { border-left-color: var(--c1); } .cal-appt.c2 { border-left-color: var(--c2); } .cal-appt.c3 { border-left-color: var(--c3); } .cal-appt.c4 { border-left-color: var(--c4); }
 .cal-appt.consult { border-style: dashed; border-left-style: solid; } .cal-appt.st-done { opacity: .65; } .cal-appt.st-noshow { background: var(--badbg); } .cal-appt.st-arrived { background: var(--okbg); }
+.cal-appt.st-diagnosing, .cal-appt.st-approval, .cal-appt.st-parts { background: var(--warnbg); } .cal-appt.st-ready { background: var(--okbg); }
+.ca-stage { font-size: .8rem; font-weight: 700; color: var(--ink); }
 .ca-time { font-size: .78rem; color: var(--ink2); font-variant-numeric: tabular-nums; } .ca-name { font-weight: 700; } .ca-meta, .ca-piece { font-size: .8rem; color: var(--ink2); }
 .cal-off { font-size: .8rem; padding: .3rem .45rem; border-radius: 6px; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line2) 6px 7px); color: var(--ink2); }
 .cal-none { margin: 0; font-size: .82rem; color: var(--ink2); } .cal-add { border: 1px dashed var(--line); background: transparent; color: var(--ink2); border-radius: 6px; padding: .25rem; cursor: pointer; font-size: .84rem; } .cal-add:hover { border-color: var(--accent); color: var(--accent); }

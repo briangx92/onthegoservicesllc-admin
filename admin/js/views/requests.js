@@ -1,8 +1,8 @@
-/* Requests: the pipeline from "someone asked" to "booked", with the next step spelled out at each stage. */
+/* Requests: the pipeline from "someone asked" to "scheduled", with the next step spelled out at each stage. */
 (function () {
   'use strict';
   var OA = window.OA, h = OA.h, S = OA.store, ui = OA.ui, act = OA.act;
-  var CLOSE_REASONS = ['Not a fit for the shop', 'Went somewhere else', 'No response', 'Could not agree on price', 'Shop booked out', 'Customer changed their mind'];
+  var CLOSE_REASONS = ['Not a fit for the shop', 'Went somewhere else', 'No response', 'Could not agree on price', 'Could not schedule it', 'Customer changed their mind'];
 
   function summary(r) {
     var bits = [];
@@ -16,9 +16,9 @@
     var a = r.apptId && OA.appt(r.apptId);
     switch (r.status) {
       case 'New': return 'Reply to ' + OA.first(r.name);
-      case 'Contacted': return r.waitlist ? 'On the waitlist' : 'Send a quote or book the visit';
+      case 'Contacted': return 'Send a quote or schedule the job';
       case 'Quoted': return 'Waiting on an answer' + (r.askedAt ? ' (quoted ' + OA.ago(r.askedAt) + ')' : '');
-      case 'Booked': return a ? 'Booked ' + OA.fmtDow(a.date) + ', ' + OA.fmtTime(a.start) : 'Booked';
+      case 'Scheduled': return a ? 'Scheduled ' + OA.fmtDow(a.date) + ', ' + OA.fmtTime(a.start) : 'Scheduled';
       default: return r.closedReason || 'Closed';
     }
   }
@@ -26,9 +26,9 @@
   /* ---------- list ---------- */
   function list(q) {
     var s = S.state, all = OA.scopeReqs(s.requests), root = h('div', { class: 'page' });
-    var status = q.status || '', artist = q.artist || '', wait = q.waitlist === '1';
+    var status = q.status || '', artist = q.artist || '';
     var counts = {}; OA.STATUSES.forEach(function (k) { counts[k] = all.filter(function (r) { return r.status === k; }).length; });
-    var open = all.filter(function (r) { return r.status !== 'Closed' && r.status !== 'Booked'; }).length;
+    var open = all.filter(function (r) { return r.status !== 'Closed' && r.status !== 'Scheduled'; }).length;
     root.appendChild(ui.pageHead('Requests', 'Every ask from the website form, calls and walk-ins, in order of what needs doing.', [ui.btn('Add a request', function () { OA.newRequestDialog().then(function (r) { if (r) OA.go('requests/' + r.id); }); }, 'primary')]));
     var feed = OA.api.status(), feedRow = h('div', { class: 'row tight feed' }, ui.chip(feed.text, feed.kind), feed.detail ? h('span', { class: 'note', text: feed.detail }) : null);
     if (OA.api.ready()) feedRow.appendChild(ui.btn('Check for new requests', function (ev) {
@@ -37,16 +37,14 @@
     }, ''));
     root.appendChild(feedRow);
     var pips = h('nav', { class: 'pips', 'aria-label': 'Filter by stage' });
-    function pip(label, val, n, extra) { pips.appendChild(h('a', { class: 'pip' + ((status === val && !wait) ? ' on' : ''), href: '#/requests' + OA.query(Object.assign({ status: val, artist: artist }, extra || {})), 'aria-current': (status === val && !wait) ? 'true' : null }, h('span', { text: label }), h('b', { text: String(n) }))); }
+    function pip(label, val, n, extra) { pips.appendChild(h('a', { class: 'pip' + (status === val ? ' on' : ''), href: '#/requests' + OA.query(Object.assign({ status: val, artist: artist }, extra || {})), 'aria-current': status === val ? 'true' : null }, h('span', { text: label }), h('b', { text: String(n) }))); }
     pip('Needs action', '', open);
     OA.STATUSES.forEach(function (k) { pip(OA.STATUS_LABEL[k], k, counts[k]); });
-    var wl = all.filter(function (r) { return r.waitlist && r.status !== 'Closed'; }).length;
-    pips.appendChild(h('a', { class: 'pip' + (wait ? ' on' : ''), href: '#/requests' + OA.query({ waitlist: 1, artist: artist }) }, h('span', { text: 'Waitlist' }), h('b', { text: String(wl) })));
     root.appendChild(pips);
 
     var chairs = [['', 'Everyone']].concat(OA.chairs().map(function (c) { return [c.slug, c.name]; }));
     var sel = ui.select(chairs, artist, { 'aria-label': 'Filter by team member' });
-    sel.addEventListener('change', function () { OA.go('requests' + OA.query({ status: status, artist: sel.value, waitlist: wait ? 1 : '' })); });
+    sel.addEventListener('change', function () { OA.go('requests' + OA.query({ status: status, artist: sel.value })); });
     var search = ui.input('', { type: 'search', placeholder: 'Search name, vehicle or description', 'aria-label': 'Search requests' });
     root.appendChild(h('div', { class: 'toolbar' }, OA.role.kind === 'artist' ? null : h('label', { class: 'inline' }, h('span', { text: 'Team member' }), sel), search));
 
@@ -56,9 +54,8 @@
       OA.clear(body);
       var term = search.value.trim().toLowerCase();
       var rows = all.filter(function (r) {
-        if (wait) { if (!r.waitlist || r.status === 'Closed') return false; }
-        else if (status) { if (r.status !== status) return false; }
-        else if (r.status === 'Closed' || r.status === 'Booked') return false;
+        if (status) { if (r.status !== status) return false; }
+        else if (r.status === 'Closed' || r.status === 'Scheduled') return false;
         if (artist && r.artist !== artist) return false;
         if (term && [r.name, r.idea, OA.vehicleText(r.vehicle), (r.services || []).join(' '), r.phone].join(' ').toLowerCase().indexOf(term) < 0) return false;
         return true;
@@ -67,7 +64,7 @@
         return a.status === 'New' ? a.created - b.created : b.created - a.created;
       });
       if (!rows.length) {
-        var filtered = term || artist || status || wait;
+        var filtered = term || artist || status;
         body.appendChild(ui.empty(filtered ? 'No requests match' : 'No requests need action', filtered ? 'Try another stage, team member or search.' : 'New asks from the website form will show up here.', filtered ? ui.link('Clear filters', '#/requests', 'btn') : null));
         return;
       }
@@ -111,8 +108,7 @@
       idea: ui.area(r.idea, { rows: 4 }), note: ui.area(r.note, { rows: 3, placeholder: 'Only the shop sees this' })
     };
     var saved = h('div', { class: 'saved', 'aria-live': 'polite' });
-    var timing = OA.timingField({ pref: r.pref, legacyText: r.pref ? '' : r.when, ignoreReqId: r.id, ignoreApptId: r.apptId, onChange: function () { save(); }, ctx: function () { return { artist: f.artist.value }; } });
-    f.artist.addEventListener('change', function () { timing.refresh(); });
+    var timing = OA.timingField({ pref: r.pref, legacyText: r.pref ? '' : r.when, onChange: function () { save(); } });
     function save() {
       var errs = [];
       if (!f.name.value.trim()) errs.push('A request needs a name.');
@@ -150,17 +146,16 @@
       return ui.message({ key: key, ctx: Object.assign({ name: r.name, artist: r.artist, quote: r.quote }, extra || {}), phone: r.phone || (c && c.phone), onOpened: function (text) {
         OA.logReq(r, 'Opened a text: ' + OA.TEMPLATES[key].name + '. The portal cannot see whether it was sent.');
         if (r.status === 'New') act.setStatus(r, 'Contacted', 'Text opened'); else S.commit();
-        if (r.waitlist && key === 'waitlist') { r.waitlist = false; S.commit(); }
       } }).then(function (v) { if (v) rer(); });
     }
-    function book(type) {
+    function schedule(type) {
       var ex = r.pref && r.pref.mode === 'exact' && OA.validISO(r.pref.date) && r.pref.date >= OA.todayISO() ? { date: r.pref.date, start: r.pref.start } : {};
-      OA.apptDialog(null, { type: type || 'service', artist: r.artist, client: r.name, phone: r.phone, pref: r.pref, date: ex.date, start: ex.start, piece: r.idea, price: r.quote, location: r.shop, vehicle: r.vehicle, requestId: r.id }).then(function (ap) { if (ap && ap.id) { act.linkAppt(r, ap); rer(); } });
+      OA.jobDialog(null, { type: type || 'service', artist: r.artist, client: r.name, phone: r.phone, date: ex.date, start: ex.start, piece: r.idea, price: r.quote, location: r.shop, vehicle: r.vehicle, requestId: r.id }).then(function (ap) { if (ap && ap.id) { act.linkJob(r, ap); rer(); } });
     }
-    function apptBlock() {
+    function jobBlock() {
       if (!a || a.status === 'cancelled') return null;
-      return h('div', { class: 'apptbox' }, h('strong', { text: (OA.APPT_TYPES[a.type] || 'Appointment') + ': ' + OA.fmtLong(a.date) }), h('span', { text: OA.fmtRange(a.start, a.end) + ' with ' + OA.chairName(a.artist) + ' at ' + OA.shopName(a.location) }),
-        h('div', { class: 'row tight' }, ui.btn('Change or cancel', function () { OA.apptDialog(a).then(function (x) { if (x) rer(); }); }, 'small'), ui.link('See on calendar', '#/calendar/' + a.date, 'btn small quiet')));
+      return h('div', { class: 'apptbox' }, h('strong', { text: (OA.JOB_TYPES[a.type] || 'Job') + ': ' + OA.fmtLong(a.date) }), h('span', { text: 'Drop-off ' + OA.fmtTime(a.start) + ' at ' + OA.shopName(a.location) + ' · ' + OA.assigneeName(a) + ' · ' + OA.JOB_STATUS[a.status] }),
+        h('div', { class: 'row tight' }, ui.btn('Change or cancel', function () { OA.jobDialog(a).then(function (x) { if (x) rer(); }); }, 'small'), ui.link('See on calendar', '#/calendar/' + a.date, 'btn small quiet')));
     }
     function quoteBlock() {
       var q = ui.input(r.quote, { placeholder: 'e.g. $140', 'aria-label': 'Quote' });
@@ -178,24 +173,23 @@
     var p = function (t) { return h('p', { text: t }); };
     switch (r.status) {
       case 'New':
-        box.appendChild(p('Reply first. Most customers choose the shop that answers fastest.'));
-        box.appendChild(h('div', { class: 'row wrap' }, ui.btn('Text: got your request', function () { msg('ack'); }, 'primary'), ui.btn('Text: ask for details', function () { msg('details'); }), ui.btn('I already replied (called or messaged)', function () { act.setStatus(r, 'Contacted', 'Replied outside the portal'); rer(); }, 'quiet')));
+        box.appendChild(p('Reply first. Most customers choose the shop that answers fastest. If they are ready, you can also schedule the job now and skip the quote.'));
+        box.appendChild(h('div', { class: 'row wrap' }, ui.btn('Text: got your request', function () { msg('ack'); }, 'primary'), ui.btn('Text: ask for details', function () { msg('details'); }), ui.btn('Schedule the job', function () { schedule('service'); }), ui.btn('I already replied (called or messaged)', function () { act.setStatus(r, 'Contacted', 'Replied outside the portal'); rer(); }, 'quiet')));
         break;
       case 'Contacted':
-        box.appendChild(p('Get the vehicle details, then send a quote or book the visit.'));
-        box.appendChild(h('div', { class: 'row wrap' }, ui.btn('Text: ask for details', function () { msg('details'); }), ui.btn('Book the visit', function () { book('service'); }, 'primary')));
+        box.appendChild(p('Get the vehicle details, then send a quote or schedule the job.'));
+        box.appendChild(h('div', { class: 'row wrap' }, ui.btn('Text: ask for details', function () { msg('details'); }), ui.btn('Schedule the job', function () { schedule('service'); }, 'primary')));
         box.appendChild(h('hr'));
         box.appendChild(quoteBlock());
-        if (r.waitlist) box.appendChild(h('div', { class: 'row' }, ui.btn('Text: openings this week', function () { msg('waitlist'); }, ''), ui.btn('Take off the waitlist', function () { r.waitlist = false; OA.logReq(r, 'Taken off the waitlist'); S.commit(); rer(); }, 'quiet')));
         break;
       case 'Quoted':
-        box.appendChild(p('Quote ' + (r.quote || 'not set') + ', sent ' + (r.askedAt ? OA.ago(r.askedAt) : 'not yet') + '. When they answer, book the visit.'));
-        box.appendChild(h('div', { class: 'row' }, ui.btn('Book the visit', function () { book('service'); }, 'primary')));
+        box.appendChild(p('Quote ' + (r.quote || 'not set') + ', sent ' + (r.askedAt ? OA.ago(r.askedAt) : 'not yet') + '. When they answer, schedule the job.'));
+        box.appendChild(h('div', { class: 'row' }, ui.btn('Schedule the job', function () { schedule('service'); }, 'primary')));
         box.appendChild(h('hr')); box.appendChild(quoteBlock());
         break;
-      case 'Booked':
-        box.appendChild(apptBlock() || p('The appointment was cancelled.'));
-        if (a && a.status !== 'cancelled') box.appendChild(h('div', { class: 'row wrap' }, ui.btn('Text: booking confirmation', function () { msg('confirm', { date: a.date, start: a.start, artist: a.artist, location: a.location }); }, 'primary'), ui.btn('Text: reminder', function () { OA.sendReminder(a, rer); })));
+      case 'Scheduled':
+        box.appendChild(jobBlock() || p('The job was cancelled.'));
+        if (a && a.status !== 'cancelled') box.appendChild(h('div', { class: 'row wrap' }, ui.btn('Text: job confirmation', function () { msg('confirm', { date: a.date, start: a.start, artist: a.artist, location: a.location }); }, 'primary'), ui.btn('Text: reminder', function () { OA.sendReminder(a, rer); })));
         break;
       default:
         box.appendChild(p('Closed: ' + (r.closedReason || 'no reason given') + '.'));

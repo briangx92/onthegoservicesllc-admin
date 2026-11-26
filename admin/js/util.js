@@ -121,7 +121,7 @@
   };
   OA.e164 = function (s) { var d = OA.digits(s); if (d.length === 10) d = '1' + d; return '+' + d; };
   /* A vehicle as one line: "2019 Honda CR-V". Accepts the {year, make,
-     model} shape appointments and requests carry, or a plain string. */
+     model} shape jobs and requests carry, or a plain string. */
   OA.vehicleText = function (v) {
     if (!v) return '';
     if (typeof v === 'string') return v.trim();
