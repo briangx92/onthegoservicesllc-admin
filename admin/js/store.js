@@ -3,7 +3,7 @@
    Every change goes through OA.store.commit(), which is the one place a live backend would plug in. */
 (function () {
   'use strict';
-  var OA = window.OA, KEY = 'oa2:state:v1';
+  var OA = window.OA, KEY = 'otgs:state:v1';
   var S = OA.store = { state: null, error: null, subs: [], seq: 0 };
 
   OA.STATUSES = ['New', 'Contacted', 'Quoted', 'Booked', 'Closed'];
@@ -133,7 +133,7 @@
   };
 
   /* ---------- images: uploads are shrunk, then kept in IndexedDB (localStorage is far too small for photos) ---------- */
-  var DBN = 'oa2-images', urlCache = {};
+  var DBN = 'otgs-images', urlCache = {};
   function db() {
     return new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error('This browser has no photo storage (IndexedDB is unavailable).')); return; }

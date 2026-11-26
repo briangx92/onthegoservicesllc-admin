@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var OA = window.OA, h = OA.h, S = OA.store, ui = OA.ui;
-  var SESSION = 'oa2:session', THEME = 'oa2:theme';
+  var SESSION = 'otgs:session', THEME = 'otgs:theme';
   var TABS = [
     { key: 'today', label: 'Today' }, { key: 'requests', label: 'Requests' }, { key: 'calendar', label: 'Calendar' },
     { key: 'clients', label: 'Customers' }, { key: 'analytics', label: 'Analytics' }, { key: 'settings', label: 'Settings' }
@@ -156,7 +156,7 @@
   }
   window.addEventListener('hashchange', function () { if (OA.role) { render(); } });
   S.subscribe(function () { if (OA.role && main) { updateChrome(); } });
-  window.addEventListener('storage', function (e) { if (e.key === 'oa2:state:v1' && OA.role && main) { render(true); } });
+  window.addEventListener('storage', function (e) { if (e.key === 'otgs:state:v1' && OA.role && main) { render(true); } });
 
   document.addEventListener('DOMContentLoaded', function () {
     S.load();

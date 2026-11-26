@@ -18,7 +18,7 @@
      this staging build, js/staging-auth.js answers them locally. The
      real server step sets the address here. */
   var API = "";
-  var KEY = "oa2:unlock:v1";
+  var KEY = "otgs:unlock:v1";
 
   /* Who the server says is signed in: {username, role, artist} with the
      server's role words (owner | manager | artist), or null when the
