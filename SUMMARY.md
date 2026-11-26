@@ -89,8 +89,21 @@ step lands; nothing else depends on it. The lock screen carries a small
   days, all counted from the portal's own records.
 - **Calendar**: a week strip of day columns holding job cards
   (drop-off time, customer, stage label, assigned person, shop,
-  vehicle, work), and a day view that lists the day's jobs with the
-  same rows Today uses. The shop filter sits over both views. No
+  vehicle, work), a day view that lists the day's jobs with the
+  same rows Today uses, and a month grid (added in the month-view
+  pass below): weeks as rows, seven day columns, each cell showing
+  its date number and that day's jobs. The view control offers
+  Week, Month, and Day; the month is addressed by a `?m=YYYY-MM`
+  query on the calendar address, the same way the week uses `?w=`.
+  In the grid, desktop cells carry compact job lines (drop-off
+  time and customer, in the week cards' stage colors, up to three
+  plus a "+N more" link to the day); on narrow screens the lines
+  give way to one stage-colored dot per job. Today is ringed with
+  its date in a filled badge, days outside the shown month are
+  dimmed, Back and Forward step by month, and tapping a day opens
+  its day view. A tap on a job line opens the job itself. The grid
+  reads its jobs through the same `dayJobs` path as the week and
+  day views, so the shop filter sits over all three views. No
   columns or lanes per person, no person filter, no legend.
 - **Requests** are shaped like their website form: which shop, what it
   needs (the eleven categories as tap chips), vehicle, description,
@@ -231,6 +244,43 @@ screen:
   "open slot" 0, "Taking appointments" 0, Booked/booked 0. The walk's
   test data (Jamie Miller, Sam Carter, Pat Quinn) lived only in the
   test browser profile; the build itself still starts empty.
+
+## Verification (month grid pass, all run 2026-11-26)
+
+- `node --check` on every JS file in `admin/js/`: all pass.
+- Playwright walk (VM venv, Chromium) at 1280×800 and 412×915
+  against a locally served copy: **22 of 22 checks passed, 0 page
+  errors.** Covered: staging sign-in as owner; two jobs scheduled
+  through the dialog (one on the current day, one on the 15th of
+  next month, both Harrisburg); the month grid rendering whole
+  weeks with the toolbar reading the current month and year;
+  out-of-month cells dimmed; today's cell highlighted with the
+  job's entry (drop-off time and customer) inside it; the
+  next-month job absent from this month's grid; Forward stepping
+  to next month with the second job in its correct cell, Back
+  returning; the shop filter set to Middletown emptying the
+  Harrisburg job from the grid and All shops restoring it; the
+  week and day list views still working with the job listed; at
+  phone width, the entry lines hidden and one stage dot shown for
+  the job, and tapping the day opening its day view with the job
+  listed.
+- Screenshots added in `shots/`: `17-calendar-month-desktop.png`
+  (month grid, the test job in today's cell) and
+  `18-calendar-month-phone.png` (compact grid, stage dot under
+  today's date). Both eyeballed: layout, dimming, highlight, and
+  controls read correctly.
+- Word greps over the two touched files
+  (`admin/js/views/calendar.js`, `admin/css/portal.css`):
+  appointment 0, availab 0, "open slot" 0, Booked/booked 0. The
+  walk's test data (Grid Alpha, Grid Beta) lived only in the test
+  browser profile; the build itself still starts empty.
+- Code: the grid lives in `admin/js/views/calendar.js`
+  (`monthView`, `monthCell`, `monthEntry`, `monthDots`, plus the
+  month helpers and the extended shared `toolbar`); its styles
+  are the `.mhead`/`.monthgrid`/`.mday` block in
+  `admin/css/portal.css`, with the narrow-screen rules in a
+  max-width 860px block beside them. No storage keys or state
+  shape changed. No git commits were made in this pass.
 
 ## Notes and follow-ups
 
